@@ -19,7 +19,7 @@ const phaseColors = {
   Maintenance: "#808080",
   Bulking: "#00bcd4",
 };
-export function chart(
+function drawChart(
   rows,
   series,
   { unit = "", zero = false, phases = false } = {},
@@ -98,4 +98,44 @@ export function chart(
           .join("")}</div>`
       : ""
   }`;
+}
+
+// Visibility is independent for each chart and survives navigation during this session.
+const chartViews = new Map();
+export function chart(rows, series, options = {}) {
+  const key = options.toggleKey;
+  if (!key) return drawChart(rows, series, options);
+  const hidden = chartViews.get(key)?.hidden || new Set();
+  const view = { rows, series, options, hidden };
+  chartViews.set(key, view);
+  return `<div data-chart-view="${esc(key)}">${renderView(view)}</div>`;
+}
+function renderView({ rows, series, options, hidden }) {
+  const colored = series.map((s, i) => ({
+    ...s,
+    color: s.color || colors[i % colors.length],
+  }));
+  const visible = colored.filter((s, i) => !hidden.has(i));
+  const plot = drawChart(rows, visible, options).replace(
+    /<div class="legend">.*?<\/div>/,
+    "",
+  );
+  const controls = `<div class="legend chart-controls" role="group" aria-label="Visible weight series">${colored.map((s, i) => `<button type="button" data-chart-series="${i}" aria-pressed="${!hidden.has(i)}" style="--series:${s.color}"><span class="series-marker ${s.dots ? "marker-dot" : s.dash ? "marker-dash" : "marker-line"}" aria-hidden="true"></span>${esc(s.name)}</button>`).join("")}</div>`;
+  return (
+    plot.replace(/(<div class="legend phase-legend">)/, controls + "$1") +
+    (plot.includes("phase-legend") ? "" : controls)
+  );
+}
+export function toggleChartSeries(key, index) {
+  const view = chartViews.get(key);
+  if (
+    !view ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index >= view.series.length
+  )
+    return null;
+  if (view.hidden.has(index)) view.hidden.delete(index);
+  else if (view.hidden.size < view.series.length - 1) view.hidden.add(index);
+  return renderView(view);
 }

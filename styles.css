@@ -1058,3 +1058,47 @@ button:disabled {
 .common-settings-card button.danger {
   color: var(--danger);
 }
+
+/* Interactive weight chart legends */
+.chart-controls {
+  gap: 6px;
+  margin: 8px 0;
+}
+.chart-controls button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  min-height: 36px;
+  padding: 6px 9px;
+  color: var(--muted);
+}
+.chart-controls button[aria-pressed="true"] {
+  background: var(--chip);
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 650;
+}
+.chart-controls button[aria-pressed="false"] {
+  opacity: 0.55;
+}
+.chart-controls .series-marker {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  height: 0;
+  border-top: 3px solid var(--series);
+}
+.chart-controls .series-marker:before {
+  content: none;
+}
+.chart-controls .marker-dot {
+  width: 9px;
+  height: 9px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--series);
+}
+.chart-controls .marker-dash {
+  border-top-style: dashed;
+}

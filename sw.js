@@ -1,4 +1,4 @@
-const CACHE = "adaptdee-v1.0.3";
+const CACHE = "adaptdee-v1.0.4";
 const ASSETS = [
   "./",
   "./index.html",

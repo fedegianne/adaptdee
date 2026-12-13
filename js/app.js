@@ -13,7 +13,7 @@ import {
   intake,
 } from "./engine.js";
 import { fields, validateEntry, validateState, toCSV, fromCSV } from "./io.js";
-import { chart } from "./charts.js";
+import { chart, toggleChartSeries } from "./charts.js";
 const $ = (s) => document.querySelector(s),
   esc = (s) =>
     String(s ?? "").replace(
@@ -84,7 +84,7 @@ const paths = {
 const backups = createBackupTools({
   slug: "adaptdee",
   name: "AdapTDEE",
-  version: "1.0.3",
+  version: "1.0.4",
   records: () => ({ entries: state.entries, settings: state.settings }),
   hasRecords: () => Object.keys(state.entries).length > 0,
   snapshot: () => state,
@@ -206,7 +206,7 @@ function home() {
     w = rows.filter((q) => num(q.weight)).at(-1),
     week = rows.at(-8),
     avg = mean(recent.filter((q) => q.food).map((q) => q.food.v));
-  return `<section class="panel hero"><div class="row between"><small class="muted">Estimated TDEE</small><small class="muted">${estimateLabel(state.settings.method)}</small></div><div><span class="ad-hero-value">${fmt(v)}</span> kcal/day</div><small class="muted">${!num(v) ? "Waiting for sufficient data" : !r || e?.stage === "prior" ? "Starting estimate · low confidence" : `Reliability: ${r.quality}`}</small>${!num(v) && state.settings.initial === "none" ? '<button data-page="Settings">Set an initial estimate</button>' : ""}</section><div class="ad-grid">${metric("Latest weight", w ? fmt(w.weight, 2) + " kg" : "—")}${metric("Trend weight", num(r?.trend) ? fmt(r.trend, 2) + " kg" : "—")}${metric("Average intake · 7D", kcal(avg))}${metric("Trend change · 7D", num(r?.trend) && num(week?.trend) ? fmt(r.trend - week.trend, 2) + " kg" : "—")}</div>${panel("", logForm(editDate))}${panel("Weight trend · 30D", chart(rows.slice(-30), weightSeries, { unit: "kg", phases: true }))}`;
+  return `<section class="panel hero"><div class="row between"><small class="muted">Estimated TDEE</small><small class="muted">${estimateLabel(state.settings.method)}</small></div><div><span class="ad-hero-value">${fmt(v)}</span> kcal/day</div><small class="muted">${!num(v) ? "Waiting for sufficient data" : !r || e?.stage === "prior" ? "Starting estimate · low confidence" : `Reliability: ${r.quality}`}</small>${!num(v) && state.settings.initial === "none" ? '<button data-page="Settings">Set an initial estimate</button>' : ""}</section><div class="ad-grid">${metric("Latest weight", w ? fmt(w.weight, 2) + " kg" : "—")}${metric("Trend weight", num(r?.trend) ? fmt(r.trend, 2) + " kg" : "—")}${metric("Average intake · 7D", kcal(avg))}${metric("Trend change · 7D", num(r?.trend) && num(week?.trend) ? fmt(r.trend - week.trend, 2) + " kg" : "—")}</div>${panel("", logForm(editDate))}${panel("Weight trend · 30D", chart(rows.slice(-30), weightSeries, { unit: "kg", phases: true, toggleKey: "home-weight" }))}`;
 }
 function history() {
   let first = month + "-01",
@@ -320,7 +320,7 @@ function stats() {
         : "";
     })
     .join("");
-  return `<h1>Statistics</h1>${panel("Period", rangeUI())}<div class="ad-grid">${metric("Average logged intake", kcal(mean(food.map((r) => r.food.v))))}${metric("Average TDEE", kcal(mean(t.map((r) => r.estimates[s.method].v))))}${metric("Trend weight change", num(diff) ? fmt(diff, 2) + " kg" : "—")}${metric("Weekly rate", span ? fmt((diff * 7) / span, 2) + " kg" : "—")}${metric("Cumulative logged energy balance", balances.length ? kcal(sum) : "—")}${metric("Calorie coverage", `${food.length}/${a.length} days`)}</div><small>Energy balance sums intake minus estimated TDEE on ${balances.length} days with both values; missing days are excluded.</small>${panel("Weight", chart(a, weightSeries, { unit: "kg", phases: true }))}${panel(
+  return `<h1>Statistics</h1>${panel("Period", rangeUI())}<div class="ad-grid">${metric("Average logged intake", kcal(mean(food.map((r) => r.food.v))))}${metric("Average TDEE", kcal(mean(t.map((r) => r.estimates[s.method].v))))}${metric("Trend weight change", num(diff) ? fmt(diff, 2) + " kg" : "—")}${metric("Weekly rate", span ? fmt((diff * 7) / span, 2) + " kg" : "—")}${metric("Cumulative logged energy balance", balances.length ? kcal(sum) : "—")}${metric("Calorie coverage", `${food.length}/${a.length} days`)}</div><small>Energy balance sums intake minus estimated TDEE on ${balances.length} days with both values; missing days are excluded.</small>${panel("Weight", chart(a, weightSeries, { unit: "kg", phases: true, toggleKey: "stats-weight" }))}${panel(
     "Energy intake & expenditure",
     chart(
       a,
@@ -492,6 +492,24 @@ document.addEventListener("click", async (ev) => {
   let b = ev.target.closest("button");
   if (!b) return;
   let d = b.dataset;
+  if (d.chartSeries !== undefined) {
+    const wrapper = b.closest("[data-chart-view]");
+    if (wrapper) {
+      const html = toggleChartSeries(
+        wrapper.dataset.chartView,
+        Number(d.chartSeries),
+      );
+      if (html !== null) {
+        const focused = document.activeElement === b;
+        wrapper.innerHTML = html;
+        if (focused)
+          wrapper
+            .querySelector(`[data-chart-series="${d.chartSeries}"]`)
+            ?.focus({ preventScroll: true });
+      }
+    }
+    return;
+  }
   if (d.page) {
     navigate(d.page);
     return;
