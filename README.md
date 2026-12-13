@@ -1,6 +1,6 @@
 # AdapTDEE
 
-Version 1.0.2 · Offline-first PWA.
+Version 1.0.3 · Offline-first PWA.
 
 **AdapTDEE** is a personal energy expenditure tracker that estimates daily energy expenditure (TDEE) from logged calorie intake and changes in bodyweight over time.
 
@@ -51,31 +51,110 @@ The app can also be used directly from a desktop browser.
 
 ### Home
 
-Review the preferred TDEE estimate, latest weight, trend weight and recent intake. Record morning weight and the total calories consumed during that calendar day independently. Return to the entry later to complete or correct it.
+- **Estimated TDEE:** most recent estimate from the preferred method, in kcal/day. A manual or formula starting value is not yet a data-derived measurement.
+- **Reliability:** heuristic assessment of recent data coverage and history. Preliminary estimates are available early but can be very uncertain.
+- **Latest weight:** last recorded scale weight, in kg.
+- **Trend weight:** underlying tissue-weight estimate from the fixed-density adaptive filter, regardless of the preferred TDEE method. Before data-only initialization, the available seven-day mean is used instead.
+- **Average intake · 7D:** mean of logged intake within the last seven calendar days. Fasts count as zero, ranges use their midpoint and missing days are excluded.
+- **Trend change · 7D:** current trend weight minus the trend exactly seven calendar days earlier; unavailable until both values exist. Negative means loss, positive means gain.
+- **Daily log:** choose a date, record morning weight and total calories consumed that day independently, and save. Return later to complete or correct the entry.
+- **Weight trend · 30D:** last 30 calendar days, using the weight graph legend below.
 
-Use Fasting for an explicit zero-calorie day, not for unlogged intake. Estimated totals and ranges are treated with greater uncertainty. A missing weight is left blank; the adaptive model can still predict trend weight.
+Calorie status:
 
-Expand Additional measurements to record enabled fields and optionally set a dietary phase. Phase markers apply from their date until the next marker; they do not reset estimation.
+- **Logged calories:** recorded total, with allowance for ordinary logging error in the model.
+- **Fasting:** explicitly recorded zero kcal, not a missing entry.
+- **Estimated calories:** approximate total; the filter assigns greater uncertainty than for ordinary logged intake.
+- **Estimated range:** minimum and maximum plausible intake; midpoint is used with standard deviation equal to range width divided by √12.
+- **Not logged:** no calorie observation. Missing intake is never recorded as zero; the initialized adaptive filter may internally substitute recent intake with large uncertainty. Missing weights are left blank and the initialized filter predicts between weigh-ins.
+
+Expand Additional measurements for enabled fields: steps (count), waist (cm), body fat (%), protein, carbohydrates and fat (g), and notes. A dietary phase marker continues until another marker, including Unspecified; it does not reset the model or require constant calorie intake.
 
 ### History
 
-Select a date on the calendar to review, edit or delete its entry. Previous records can also be accessed from the daily entry list.
+The calendar shows weight (kg) and intake (kcal) on recorded dates. Shaded cells have entries; the accent border marks today. Use the arrows to change month, or tap a day to add or edit it. The daily entry list shows date, phase marker (if present), measured weight, calories or range, and intake status. Edit opens the record; Delete removes it after confirmation. A missing value is shown as a dash or blank. Load more reveals older entries.
 
 ### Estimator
 
-Compare all six methods, select a preferred method and review its history and reliability. The preferred method is also displayed on Home. Adaptive is the default.
+- **Preferred estimate:** current result for the selected method, also used on Home and in Statistics. Adaptive is the default.
+- **Model interval (approx. 95%):** estimate ± 1.96 model standard deviations where available. This is conditional on model assumptions, not a validated real-world confidence interval. A very wide interval is expected early on and may include implausible values.
+- **Reliability:** Preliminary for short histories, Developing for longer but incomplete histories, Good for sufficient recent coverage, and Limited when coverage is particularly sparse. The labels are heuristic, not a guarantee of accuracy.
+- **Weight logs / Calorie logs:** recorded days out of the last 28 available calendar days (or fewer if tracking started recently). Estimated and fasting entries count as calorie logs.
+- **Compare estimates:** all six methods, with approximate interval half-width (±) when available. A dash means insufficient data. The composition method displays the density source and effective kcal/kg; see Estimation methods below.
+- **Estimator history:** estimated TDEE over the selected period, not measured daily expenditure. Green solid = Adaptive; blue-grey solid = composition aware; gold solid = moving averages; purple solid = first regression (14 days by default); muted teal solid = second regression (28 days); olive-grey solid = third regression (56 days).
+- **Interpretation:** assumptions and limitations of the estimates.
 
-Set an initial estimate in Settings if you want an estimate before enough observations are available. Choose a manual estimate, a Mifflin–St Jeor estimate or data only. The initial estimate is a prior, not a measured TDEE.
+**Availability versus reliability:** the app deliberately withholds data-only adaptive TDEE until it has two weigh-ins on different dates with complete intervening calorie logs. For morning weights on Monday and Tuesday, Monday's intake is needed, not Tuesday's. Estimated totals, ranges and explicit fasting count as available intake. There is no fixed seven-day waiting period in v1.0.3. The first estimate is strongly regularized toward average intake to avoid treating short-term water changes as tissue changes; the uncertainty is broad. Two weigh-ins alone cannot determine expenditure. Manual and formula starting estimates are available immediately. At least 28 days of consistent logging is recommended for better reliability, not required for an adaptive result. Conventional estimators still require their full window and sufficient coverage.
 
 ### Statistics
 
-Select a preset period or enter a custom date range. Review weight trends, intake and expenditure, scale fluctuations, dietary phases and optional measurements. The recorded-day energy balance excludes days without both an intake and an expenditure estimate.
+Use 7D, 14D, 30D, 90D, 180D, 1Y, All or Custom to filter the displayed dates. Custom accepts a start and end date. The filter does not reset the model; estimates can use earlier observations. Period summaries cover available history within the requested dates.
 
-Planning tools provide conditional weight projections with constant or weight-dependent expenditure, and calculate the intake associated with a chosen weekly weight-change rate. These are mathematical scenarios, not automatic dietary prescriptions.
+- **Average logged intake:** mean of available calorie entries, including fasts and estimated midpoints, excluding missing days.
+- **Average TDEE:** mean of available daily estimates from the preferred method.
+- **Trend weight change:** last minus first available trend weight in the period.
+- **Weekly rate:** trend change divided by elapsed days and multiplied by seven (kg/week).
+- **Cumulative logged energy balance:** sum of daily intake minus estimated TDEE only on days with both values. Negative = estimated deficit; positive = surplus. This is not the full-period energy balance if some days are missing; the number of included days is displayed.
+- **Calorie coverage:** days with recorded intake divided by available calendar days in the selected period.
+- **Dietary phases:** calendar-day count per phase and average available intake and TDEE within each phase, excluding unavailable observations.
+
+Graphs:
+
+| Plot                        | Series and meaning                                                                                                                                                                                   |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Weight (also Home)          | Green solid: adaptive trend weight (seven-day mean before initialization). Blue-grey dots: actual scale weight. Gold dashed: arithmetic mean of available weigh-ins in the last seven calendar days. |
+| Energy intake & expenditure | Green solid: preferred TDEE estimate. Blue-grey dots: recorded daily intake (range midpoint where applicable). Gold solid: seven-day mean of available calorie entries.                              |
+| Weight fluctuations         | Green dots: measured scale weight minus trend weight, in kg; positive above trend, negative below.                                                                                                   |
+| Optional measurements       | Green dots: actual logged values, in the units of the measurement. Notes are not plotted.                                                                                                            |
+| Estimator history           | Six solid lines as described in Estimator.                                                                                                                                                           |
+| Weight projection           | Green solid: projected weight with weight-dependent expenditure. Blue-grey dashed: projected weight with constant expenditure.                                                                       |
+
+Dietary phase backgrounds are distinct from the plotted series: rose = Cutting, neutral grey = Maintenance, turquoise = Bulking; no shading = Unspecified. The background legend is separate from the data legend. Green series follow the theme accent in light/dark mode. Missing raw measurements are not plotted as zero. Trend lines may contain predictions, not observations. Hover over data dots where supported to see date and value.
+
+#### Planning tools
+
+Open the projection and calorie target calculator. Starting trend weight and TDEE default to current estimates where available and can be overridden. Scenario intake is the assumed constant daily kcal intake; projection horizon is the number of future days. Desired weekly change is negative for loss, positive for gain, zero for maintenance.
+
+- **Projected weight:** conditional final weight with expenditure changing by the configured weight-dependence coefficient per kg of weight change.
+- **Constant TDEE:** final weight under the simpler assumption of unchanged expenditure.
+- **Projected TDEE:** expenditure at the final projected weight under the weight-dependent model.
+- **Calculated intake:** starting TDEE plus effective energy density × desired weekly change / 7. Uses the selected method's density when available, otherwise the fixed density. This is a separate calculation from the scenario intake.
+
+These are mathematical scenarios, not automatic dietary prescriptions or guaranteed forecasts. Long-term changes in activity, body composition and metabolism can invalidate the assumptions.
 
 ### Settings
 
-Customize appearance, initial estimate, optional measurements, preferred estimator, regression windows, energy density, adaptive responsiveness and backup reminders. Changing model parameters or editing older entries recalculates the history.
+#### Initial estimate
+
+- **Data only (default):** no personal profile or externally supplied TDEE required. Waits for two weigh-ins with complete intervening intake; the first estimate uses that interval with conservative regularization, then adapts as logs accumulate.
+- **Manual:** enter a starting maintenance estimate in kcal/day. It is available immediately and progressively corrected by observations.
+- **Mifflin–St Jeor:** uses age, height (cm), starting weight (kg), sex used by the equation and activity multiplier to estimate resting energy expenditure and multiply it by activity. Sedentary (1.2) is the default; Light (1.4), Moderate (1.6), High (1.8) and Very high (2.0) are alternatives. Personal fields start blank. This is a theoretical prior, not measured expenditure.
+
+The initial estimate affects the two adaptive methods, not the conventional moving-average or regression methods. Saving changes recalculates the entire history.
+
+#### Daily measurements
+
+Enable the optional fields you want in the logging form. Disabling a field does not delete its existing records. Weight, calories and phase markers remain available.
+
+#### Estimator & advanced settings
+
+| Parameter                    | Default              | Meaning                                                                                                                                                          |
+| ---------------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Preferred estimator          | Adaptive             | Primary TDEE result on Home and Statistics.                                                                                                                      |
+| Fixed energy density         | 7,700 kcal/kg        | Assumed energy content of tissue-weight change; also composition fallback.                                                                                       |
+| Adaptive responsiveness      | 15 kcal/day per √day | Daily random-walk standard deviation for expenditure. Higher values allow faster adjustment but more noise. Phase changes temporarily increase process variance. |
+| Regression windows           | 14, 28, 56 days      | Short, medium and long fitting periods; longer windows respond more slowly.                                                                                      |
+| Projection weight dependence | 22 kcal/day/kg       | Assumed expenditure change per kg of weight change in planning scenarios. Zero gives constant TDEE.                                                              |
+
+Save applies changes and recalculates historical estimates. Restore defaults resets only these estimator and projection settings after confirmation; logs and unrelated preferences are kept.
+
+#### Other settings
+
+- **Methodology:** equations, modelling assumptions, references and limitations.
+- **Appearance:** System follows the device theme; Light and Dark override it.
+- **Data and backups:** export or restore JSON, export or merge CSV, configure emergency reminders, request persistent storage or delete all data. Deletion is separate from estimator reset. See Backup and restore below.
+- **About:** app version and offline-first information.
+- **Privacy & Analytics:** personal records stay local; shared Cloudflare Web Analytics collects aggregate usage statistics without accessing saved records or using tracking cookies.
 
 ## Estimation methods
 
@@ -119,6 +198,14 @@ CSV export contains daily measurements. CSV import accepts the exported format o
 ## Updates
 
 After the first successful online launch, the app is intended to work offline. Updates are downloaded when an internet connection is available; reopening the app may be necessary to activate a new version. Application updates normally preserve local records. Export a backup before updating.
+
+### v1.0.3
+
+- Initialize data-only adaptive estimates from the first completely logged weigh-in interval, without a seven-day minimum.
+- Explain availability, reliability and early uncertainty in the interface.
+- Rename cumulative logged energy balance and show included days.
+- Use distinct dietary phase backgrounds and separate legends.
+- Expand the README into a section-by-section user guide.
 
 ### v1.0.2
 

@@ -84,7 +84,7 @@ const paths = {
 const backups = createBackupTools({
   slug: "adaptdee",
   name: "AdapTDEE",
-  version: "1.0.2",
+  version: "1.0.3",
   records: () => ({ entries: state.entries, settings: state.settings }),
   hasRecords: () => Object.keys(state.entries).length > 0,
   snapshot: () => state,
@@ -206,7 +206,7 @@ function home() {
     w = rows.filter((q) => num(q.weight)).at(-1),
     week = rows.at(-8),
     avg = mean(recent.filter((q) => q.food).map((q) => q.food.v));
-  return `<section class="panel hero"><div class="row between"><small class="muted">Estimated TDEE</small><small class="muted">${estimateLabel(state.settings.method)}</small></div><div><span class="ad-hero-value">${fmt(v)}</span> kcal/day</div><small class="muted">${!num(v) ? "Waiting for sufficient data" : !r || r.estimates[state.settings.method]?.observed < 4 ? "Starting estimate · low confidence" : `Reliability: ${r.quality}`}</small>${!num(v) && state.settings.initial === "none" ? '<button data-page="Settings">Set an initial estimate</button>' : ""}</section><div class="ad-grid">${metric("Latest weight", w ? fmt(w.weight, 2) + " kg" : "—")}${metric("Trend weight", num(r?.trend) ? fmt(r.trend, 2) + " kg" : "—")}${metric("Average intake · 7D", kcal(avg))}${metric("Trend change · 7D", num(r?.trend) && num(week?.trend) ? fmt(r.trend - week.trend, 2) + " kg" : "—")}</div>${panel("", logForm(editDate))}${panel("Weight trend · 30D", chart(rows.slice(-30), weightSeries, { unit: "kg", phases: true }))}`;
+  return `<section class="panel hero"><div class="row between"><small class="muted">Estimated TDEE</small><small class="muted">${estimateLabel(state.settings.method)}</small></div><div><span class="ad-hero-value">${fmt(v)}</span> kcal/day</div><small class="muted">${!num(v) ? "Waiting for sufficient data" : !r || e?.stage === "prior" ? "Starting estimate · low confidence" : `Reliability: ${r.quality}`}</small>${!num(v) && state.settings.initial === "none" ? '<button data-page="Settings">Set an initial estimate</button>' : ""}</section><div class="ad-grid">${metric("Latest weight", w ? fmt(w.weight, 2) + " kg" : "—")}${metric("Trend weight", num(r?.trend) ? fmt(r.trend, 2) + " kg" : "—")}${metric("Average intake · 7D", kcal(avg))}${metric("Trend change · 7D", num(r?.trend) && num(week?.trend) ? fmt(r.trend - week.trend, 2) + " kg" : "—")}</div>${panel("", logForm(editDate))}${panel("Weight trend · 30D", chart(rows.slice(-30), weightSeries, { unit: "kg", phases: true }))}`;
 }
 function history() {
   let first = month + "-01",
@@ -250,7 +250,20 @@ function estimator() {
     e?.v ?? (["adaptive", "composition"].includes(s.method) ? prior(s) : null);
   let c = r?.coverage;
   let explanations = [];
-  if (!c || c.n < 28) explanations.push("Less than 28 days of history.");
+  if (!num(v)) {
+    if (["adaptive", "composition"].includes(s.method))
+      explanations.push(
+        "Data only deliberately withholds TDEE until two weigh-ins have complete calorie data between them. Morning weight precedes same-day intake.",
+      );
+    else
+      explanations.push(
+        "This method needs its full estimation window and sufficient weight and calorie coverage.",
+      );
+  }
+  if (!c || c.n < 28)
+    explanations.push(
+      "Under 28 days of history: early estimates can be highly uncertain. This is a reliability recommendation, not an adaptive minimum.",
+    );
   if (c && c.c / c.n < 0.85)
     explanations.push("Missing calorie logs reduce information.");
   if (c && c.w / c.n < 0.5) explanations.push("Infrequent weigh-ins.");
@@ -307,7 +320,7 @@ function stats() {
         : "";
     })
     .join("");
-  return `<h1>Statistics</h1>${panel("Period", rangeUI())}<div class="ad-grid">${metric("Average logged intake", kcal(mean(food.map((r) => r.food.v))))}${metric("Average TDEE", kcal(mean(t.map((r) => r.estimates[s.method].v))))}${metric("Trend weight change", num(diff) ? fmt(diff, 2) + " kg" : "—")}${metric("Weekly rate", span ? fmt((diff * 7) / span, 2) + " kg" : "—")}${metric("Recorded-day energy balance", balances.length ? kcal(sum) : "—")}${metric("Calorie coverage", `${food.length}/${a.length} days`)}</div>${panel("Weight", chart(a, weightSeries, { unit: "kg", phases: true }))}${panel(
+  return `<h1>Statistics</h1>${panel("Period", rangeUI())}<div class="ad-grid">${metric("Average logged intake", kcal(mean(food.map((r) => r.food.v))))}${metric("Average TDEE", kcal(mean(t.map((r) => r.estimates[s.method].v))))}${metric("Trend weight change", num(diff) ? fmt(diff, 2) + " kg" : "—")}${metric("Weekly rate", span ? fmt((diff * 7) / span, 2) + " kg" : "—")}${metric("Cumulative logged energy balance", balances.length ? kcal(sum) : "—")}${metric("Calorie coverage", `${food.length}/${a.length} days`)}</div><small>Energy balance sums intake minus estimated TDEE on ${balances.length} days with both values; missing days are excluded.</small>${panel("Weight", chart(a, weightSeries, { unit: "kg", phases: true }))}${panel(
     "Energy intake & expenditure",
     chart(
       a,
@@ -329,7 +342,7 @@ function stats() {
       ],
       { unit: "kcal", phases: true },
     ),
-  )}${panel("Weight fluctuations", chart(a, [{ name: "Scale minus trend", get: (r) => (num(r.weight) && num(r.trend) ? r.weight - r.trend : null), dots: true }], { unit: "kg", zero: true, phases: true }))}${panel("Dietary phases", `<table class="ad-table"><tr><th>Phase</th><th>Intake</th><th>TDEE</th></tr>${phaseRows}</table><small>Blue: cutting · green: maintenance · gold: bulking. Averages use available data.</small>`)}${Object.entries(
+  )}${panel("Weight fluctuations", chart(a, [{ name: "Scale minus trend", get: (r) => (num(r.weight) && num(r.trend) ? r.weight - r.trend : null), dots: true }], { unit: "kg", zero: true, phases: true }))}${panel("Dietary phases", `<table class="ad-table"><tr><th>Phase</th><th>Intake</th><th>TDEE</th></tr>${phaseRows}</table><small>Rose: cutting · neutral grey: maintenance · turquoise: bulking. Averages use available data.</small>`)}${Object.entries(
     fields,
   )
     .filter(([k]) => k !== "notes" && a.some((r) => num(r[k])))
@@ -371,7 +384,7 @@ function settings() {
         ["2", "Very high · 2.0"],
       ],
       s.activity,
-    )}</div><small>Changing the initial estimate recalculates the entire history.</small><button class="primary">Save</button></form>`,
+    )}</div><small>Data only waits for two weigh-ins with complete intervening calorie logs. Manual and formula modes provide a starting estimate immediately. Changing this setting recalculates the entire history.</small><button class="primary">Save</button></form>`,
   )}${section(
     "Daily measurements",
     `<form id="optional">${Object.entries(fields)
@@ -380,7 +393,7 @@ function settings() {
           `<label class="check"><input type="checkbox" name="optional" value="${k}" ${s.optional.includes(k) ? "checked" : ""}>${f[0]}</label>`,
       )
       .join("")}<button class="primary">Save</button></form>`,
-  )}${section("Estimator & advanced settings", `<form id="advanced">${select("method", "Preferred estimator", Object.fromEntries(Object.keys(methods).map((k) => [k, estimateLabel(k)])), s.method)}${input("rho", "Fixed energy density (kcal/kg)", s.rho, 1000, 10000)}${input("response", "Adaptive responsiveness (kcal/day per √day)", s.response, 1, 100)}${s.windows.map((v, i) => input("window" + i, "Regression window " + (i + 1) + " (days)", v, 7, 365)).join("")}${input("projectionK", "Projection weight dependence (kcal/day/kg)", s.projectionK, 0, 100, 0.1)}<small>Advanced parameters are experimental. Changes recalculate all estimates.</small><button class="primary">Save</button><button type="button" data-action="reset-estimator">Restore defaults</button></form>`)}${section("Methodology", `<div class="stack muted"><p><b>Energy balance:</b> TDEE = intake − energy density × tissue-weight change per day. Morning weights are aligned with the previous day's intake.</p><p><b>Moving averages:</b> two successive 7-day average weights and intake between their observation centers. Regression estimates fit raw measured weight against calendar day and weight the intake to match the fitted slope.</p><p><b>Adaptive:</b> three-state Kalman filter (tissue weight, expenditure, transient water). Water is modeled as a mean-reverting component; robust measurement noise downweights large residuals. Missing intake is imputed internally from recent intake with large uncertainty; the original log remains missing. Sparse intake suspends TDEE measurement corrections.</p><p><b>Composition aware:</b> experimental Forbes-inspired effective density (9400F + 1800×10.4)/(F+10.4), with F the average fat mass in paired weight/body-fat logs within 60 days. Falls back to fixed density when unavailable. Not validated for athletic recomposition or deliberate muscle gain.</p><p><b>Reliability:</b> heuristic coverage labels and approximate model intervals; they do not capture all reporting bias or physiological uncertainty.</p><p><b>References:</b> Hall, 2007, <a href="https://doi.org/10.1017/S0007114507691946">Forbes's theory revisited</a>; Hall et al., 2011, <a href="https://doi.org/10.1016/S0140-6736(11)60812-X">Quantification of the effect of energy imbalance on bodyweight</a>.</p></div>`)}<section class="common-settings-card"><h2>Appearance</h2><select name="theme" aria-label="Appearance">${options({ auto: "System", light: "Light", dark: "Dark" }, s.theme)}</select></section><div id="common-settings" class="common-settings"></div>`;
+  )}${section("Estimator & advanced settings", `<form id="advanced">${select("method", "Preferred estimator", Object.fromEntries(Object.keys(methods).map((k) => [k, estimateLabel(k)])), s.method)}${input("rho", "Fixed energy density (kcal/kg)", s.rho, 1000, 10000)}${input("response", "Adaptive responsiveness (kcal/day per √day)", s.response, 1, 100)}${s.windows.map((v, i) => input("window" + i, "Regression window " + (i + 1) + " (days)", v, 7, 365)).join("")}${input("projectionK", "Projection weight dependence (kcal/day/kg)", s.projectionK, 0, 100, 0.1)}<small>Advanced parameters are experimental. Changes recalculate all estimates.</small><button class="primary">Save</button><button type="button" data-action="reset-estimator">Restore defaults</button></form>`)}${section("Methodology", `<div class="stack muted"><p><b>Energy balance:</b> TDEE = intake − energy density × tissue-weight change per day. Morning weights are aligned with the previous day's intake.</p><p><b>Moving averages:</b> two successive 7-day average weights and intake between their observation centers. Regression estimates fit raw measured weight against calendar day and weight the intake to match the fitted slope.</p><p><b>Adaptive:</b> three-state Kalman filter (tissue weight, expenditure, transient water). Data only initializes from the first fully logged interval between weigh-ins, with strong regularization toward average intake for short intervals and broad uncertainty. No fixed seven-day minimum; 28 days is a reliability recommendation. Water is modeled as a mean-reverting component; robust measurement noise downweights large residuals. Missing intake is imputed internally from recent intake with large uncertainty; the original log remains missing. Sparse intake suspends TDEE measurement corrections.</p><p><b>Composition aware:</b> experimental Forbes-inspired effective density (9400F + 1800×10.4)/(F+10.4), with F the average fat mass in paired weight/body-fat logs within 60 days. Falls back to fixed density when unavailable. Not validated for athletic recomposition or deliberate muscle gain.</p><p><b>Reliability:</b> heuristic coverage labels and approximate model intervals; they do not capture all reporting bias or physiological uncertainty.</p><p><b>References:</b> Hall, 2007, <a href="https://doi.org/10.1017/S0007114507691946">Forbes's theory revisited</a>; Hall et al., 2011, <a href="https://doi.org/10.1016/S0140-6736(11)60812-X">Quantification of the effect of energy imbalance on bodyweight</a>.</p></div>`)}<section class="common-settings-card"><h2>Appearance</h2><select name="theme" aria-label="Appearance">${options({ auto: "System", light: "Light", dark: "Dark" }, s.theme)}</select></section><div id="common-settings" class="common-settings"></div>`;
 }
 
 function render() {

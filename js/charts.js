@@ -14,6 +14,11 @@ const colors = [
   "#789b8c",
   "#9c9b87",
 ];
+const phaseColors = {
+  Cutting: "#e34f78",
+  Maintenance: "#808080",
+  Bulking: "#00bcd4",
+};
 export function chart(
   rows,
   series,
@@ -45,13 +50,9 @@ export function chart(
     for (let i = 1; i <= rows.length; i++) {
       if (i === rows.length || rows[i].phase !== rows[start].phase) {
         let phase = rows[start].phase;
-        let col = {
-          Cutting: "#7199c5",
-          Bulking: "#d5a45e",
-          Maintenance: "#829c86",
-        }[phase];
+        let col = phaseColors[phase];
         if (col)
-          svg += `<rect x="${x(start)}" y="${T}" width="${Math.max(1, x(Math.min(i, rows.length - 1)) - x(start))}" height="${H - T - B}" fill="${col}" opacity=".12"/>`;
+          svg += `<rect x="${x(start)}" y="${T}" width="${Math.max(1, x(Math.min(i, rows.length - 1)) - x(start))}" height="${H - T - B}" fill="${col}" opacity=".18"/>`;
         start = i;
       }
     }
@@ -87,5 +88,14 @@ export function chart(
     if (path)
       svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" ${s.dash ? 'stroke-dasharray="6 4"' : ""}/>`;
   });
-  return `<svg class="ad-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(series.map((s) => s.name).join(", "))}">${svg}</svg><div class="legend">${series.map((s, i) => `<span style="--series:${s.color || colors[i % colors.length]}">${esc(s.name)}</span>`).join("")}</div>`;
+  return `<svg class="ad-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(series.map((s) => s.name).join(", "))}">${svg}</svg><div class="legend">${series.map((s, i) => `<span style="--series:${s.color || colors[i % colors.length]}">${esc(s.name)}</span>`).join("")}</div>${
+    phases
+      ? `<div class="legend phase-legend">${Object.entries(phaseColors)
+          .map(
+            ([name, color]) =>
+              `<span style="--series:${color}">${name} (background)</span>`,
+          )
+          .join("")}</div>`
+      : ""
+  }`;
 }

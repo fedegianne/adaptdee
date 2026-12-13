@@ -173,3 +173,41 @@ test("blank initial defaults and sedentary activity; legacy data-only migration 
     2500,
   );
 });
+test("data-only starts after two weigh-ins with intervening intake", () => {
+  let next = dateAdd(start, 1),
+    e = {
+      [start]: { weight: 75, status: "logged", calories: 2100 },
+      [next]: { weight: 75, status: "missing" },
+    };
+  let a = analyze(e, defaults, next);
+  assert.equal(a[0].estimates.adaptive.v, null);
+  assert.equal(a[1].estimates.adaptive.v, 2100);
+  assert.ok(a[1].estimates.adaptive.sd > 800);
+  assert.equal(a[1].estimates.composition.v, 2100);
+});
+test("two weights without preceding calories cannot initialize", () => {
+  let next = dateAdd(start, 1),
+    e = {
+      [start]: { weight: 75 },
+      [next]: { weight: 74, status: "logged", calories: 2100 },
+    };
+  assert.equal(analyze(e, defaults, next).at(-1).estimates.adaptive.v, null);
+});
+test("early fluctuations are regularized and fasting is valid", () => {
+  let next = dateAdd(start, 1),
+    e = { [start]: { weight: 75, status: "fast" }, [next]: { weight: 74.5 } };
+  let a = analyze(e, defaults, next).at(-1).estimates.adaptive;
+  assert.ok(Number.isFinite(a.v));
+  assert.ok(a.v < 1000);
+  assert.ok(a.sd > 800);
+});
+test("missing weigh-ins with complete calories can initialize", () => {
+  let next = dateAdd(start, 3),
+    e = {
+      [start]: { weight: 75, status: "logged", calories: 2100 },
+      [dateAdd(start, 1)]: { status: "range", low: 2000, high: 2200 },
+      [dateAdd(start, 2)]: { status: "estimate", calories: 2100 },
+      [next]: { weight: 75 },
+    };
+  assert.equal(analyze(e, defaults, next).at(-1).estimates.adaptive.v, 2100);
+});

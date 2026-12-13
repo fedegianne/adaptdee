@@ -155,7 +155,8 @@ function filter(rows, s, body) {
     lastPhase = null,
     missingRun = 0,
     observed = 0,
-    lastWeight = null;
+    lastWeight = null,
+    anchor = null;
   return rows.map((r, i) => {
     if (num(r.bf) && num(r.weight)) {
       bfSamples.push({ i, f: (r.weight * r.bf) / 100 });
@@ -166,23 +167,74 @@ function filter(rows, s, body) {
     let rho = body && f !== null ? compositionDensity(f) : s.rho;
     let source =
       body && f !== null ? "Forbes · recent fat mass" : "Fixed density";
-    if (!x && num(r.weight)) {
-      x = [r.weight, prior(s) ?? 2300, 0];
+    if (!x) {
+      const initial = prior(s);
+      let seed = null,
+        seedSD = 600;
+      if (num(r.weight) && initial !== null) seed = initial;
+      else if (num(r.weight)) {
+        if (anchor !== null) {
+          const span = i - anchor.i,
+            foods = rows.slice(anchor.i, i).map((q) => q.food);
+          if (span > 0 && foods.every(Boolean)) {
+            const avg = mean(foods.map((q) => q.v));
+            const noise = Math.hypot(
+              (rho * 0.9) / span,
+              Math.sqrt(foods.reduce((sum, q) => sum + q.sd ** 2, 0)) / span,
+            );
+            const gain = 900 ** 2 / (900 ** 2 + noise ** 2);
+            // Weak, intake-centered regularization avoids interpreting a one-day water fluctuation as tissue.
+            seed = avg - (gain * rho * (r.weight - anchor.w)) / span;
+            seedSD = Math.max(350, Math.sqrt((1 - gain) * 900 ** 2));
+          }
+        }
+        if (seed === null) anchor = { i, w: r.weight };
+      }
+      if (seed === null)
+        return {
+          v: initial,
+          sd: initial === null ? null : 600,
+          trend: mean(
+            rows
+              .slice(Math.max(0, i - 6), i + 1)
+              .filter((q) => num(q.weight))
+              .map((q) => q.weight),
+          ),
+          rho,
+          source,
+          observed,
+          stage:
+            initial !== null
+              ? "prior"
+              : anchor === null
+                ? "weight"
+                : "interval",
+        };
+      x = [r.weight, seed, 0];
       P = [
         [0.25, 0, 0],
-        [0, prior(s) === null ? 900 ** 2 : 600 ** 2, 0],
+        [0, seedSD ** 2, 0],
         [0, 0, 0.5],
       ];
-    }
-    if (!x)
+      observed = rows.slice(0, i + 1).filter((q) => num(q.weight)).length;
+      lastWeight = i;
+      lastPhase = r.phase;
+      recent = rows
+        .slice(Math.max(0, i - 28), i)
+        .map((q) => q.food)
+        .filter(Boolean);
       return {
-        v: prior(s),
-        sd: prior(s) === null ? null : 600,
-        trend: null,
+        v: x[1],
+        sd: Math.hypot(seedSD, body && f !== null ? 150 : 100),
+        trend: x[0],
+        water: 0,
         rho,
         source,
-        observed: 0,
+        observed,
+        stage: initial !== null ? "prior" : "data",
+        bfAge: lastBF === null ? null : i - lastBF,
       };
+    }
     if (i > 0 && lastWeight !== null) {
       let prev = rows[i - 1],
         food = prev.food;
@@ -242,12 +294,9 @@ function filter(rows, s, body) {
       lastWeight = i;
     }
     lastPhase = r.phase;
-    let hasEvidence =
-      observed >= 4 &&
-      i >= 7 &&
-      rows.slice(0, i).filter((q) => q.food).length >= 7;
     return {
-      v: prior(s) !== null || hasEvidence ? x[1] : null,
+      v: x[1],
+      stage: prior(s) !== null && observed < 2 ? "prior" : "data",
       sd: Math.hypot(
         Math.sqrt(Math.max(0, P[1][1])),
         body && f !== null ? 150 : 100,
