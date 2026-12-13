@@ -1,8 +1,9 @@
-const CACHE = "adaptdee-v1.0.0";
+const CACHE = "adaptdee-v1.0.2";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
+  "./backup.js",
   "./manifest.json",
   "./js/app.js",
   "./js/db.js",

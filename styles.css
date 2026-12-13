@@ -1048,3 +1048,13 @@ button:disabled {
 .ad-section summary::marker {
   color: var(--accent);
 }
+
+/* Keep form-based AdapTDEE disclosures spaced like UltraGYM's settings. */
+.settings-disclosure-body form {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.common-settings-card button.danger {
+  color: var(--danger);
+}

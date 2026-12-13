@@ -10,17 +10,18 @@ export const defaults = {
   theme: "auto",
   method: "adaptive",
   initial: "none",
-  manual: 2300,
-  age: 30,
-  height: 175,
-  sex: "male",
-  activity: 1.4,
+  manual: null,
+  age: null,
+  height: null,
+  sex: null,
+  initialWeight: null,
+  activity: 1.2,
   rho: 7700,
   response: 15,
   windows: [14, 28, 56],
   optional: ["steps", "waist", "bf", "notes"],
   projectionK: 22,
-  backupDays: 14,
+  backupDays: 7,
 };
 export const mean = (a) =>
   a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
@@ -32,8 +33,14 @@ export const dateAdd = (d, n) =>
 export const daysBetween = (a, b) =>
   Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 export function prior(s) {
-  if (s.initial === "manual") return s.manual;
-  if (s.initial === "formula" && s.initialWeight > 0)
+  if (s.initial === "manual" && num(s.manual)) return s.manual;
+  if (
+    s.initial === "formula" &&
+    s.initialWeight > 0 &&
+    num(s.height) &&
+    num(s.age) &&
+    ["male", "female"].includes(s.sex)
+  )
     return (
       (10 * s.initialWeight +
         6.25 * s.height -

@@ -1,3 +1,4 @@
+import { createBackupTools } from "../backup.js";
 import { load, save } from "./db.js";
 import {
   defaults,
@@ -43,7 +44,7 @@ const panel = (title, body) =>
 const metric = (label, v) =>
   `<div class="panel compact"><small>${label}</small><div class="metric">${v}</div></div>`;
 const options = (a, v) =>
-  Object.entries(a)
+  (Array.isArray(a) ? a : Object.entries(a))
     .map(
       ([k, l]) =>
         `<option value="${esc(k)}" ${k === String(v) ? "selected" : ""}>${esc(l)}</option>`,
@@ -54,7 +55,7 @@ const input = (k, l, v, min, max, step = 1) =>
 const select = (k, l, a, v) =>
   `<label>${l}<select name="${k}">${options(a, v)}</select></label>`;
 const section = (title, body) =>
-  `<details class="panel ad-section"><summary>${title}</summary>${body}</details>`;
+  `<details class="panel settings-disclosure" data-settings-section="${esc(title)}"><summary><h2>${title}</h2></summary><div class="settings-disclosure-body">${body}</div></details>`;
 let state = {
     app: "AdapTDEE",
     version: 1,
@@ -80,6 +81,22 @@ const paths = {
   Settings:
     "M12 3 V5 M12 19 V21 M3 12 H5 M19 12 H21 M5.6 5.6 7 7 M17 17 18.4 18.4 M5.6 18.4 7 17 M17 7 18.4 5.6 M12 6 A6 6 0 1 0 12 18 A6 6 0 1 0 12 6 M12 10 A2 2 0 1 0 12 14 A2 2 0 1 0 12 10",
 };
+const backups = createBackupTools({
+  slug: "adaptdee",
+  name: "AdapTDEE",
+  version: "1.0.2",
+  records: () => ({ entries: state.entries, settings: state.settings }),
+  hasRecords: () => Object.keys(state.entries).length > 0,
+  snapshot: () => state,
+  exportNormal: normalBackup,
+  restore: restoreBackup,
+  extraExport: () =>
+    download(`adaptdee-${today()}.csv`, toCSV(state.entries), "text/csv"),
+  lastNormal: () =>
+    `Last normal backup export requested: ${state.lastBackup || "Never"}`,
+  refresh: () => render(),
+  initialFrequency: () => state.settings.backupDays,
+});
 let toastTimer;
 function toast(t) {
   $("#toast").textContent = t;
@@ -189,11 +206,7 @@ function home() {
     w = rows.filter((q) => num(q.weight)).at(-1),
     week = rows.at(-8),
     avg = mean(recent.filter((q) => q.food).map((q) => q.food.v));
-  let reminder =
-    state.settings.backupDays > 0 &&
-    (!state.lastBackup ||
-      daysBetween(state.lastBackup, today()) >= state.settings.backupDays);
-  return `<section class="panel hero"><div class="row between"><small class="muted">Estimated TDEE</small><small class="muted">${estimateLabel(state.settings.method)}</small></div><div><span class="ad-hero-value">${fmt(v)}</span> kcal/day</div><small class="muted">${!num(v) ? "Waiting for sufficient data" : !r || r.estimates[state.settings.method]?.observed < 4 ? "Starting estimate · low confidence" : `Reliability: ${r.quality}`}</small><button data-page="Estimator">View estimator</button>${!num(v) && state.settings.initial === "none" ? '<button data-page="Settings">Set an initial estimate</button>' : ""}</section><div class="ad-grid">${metric("Latest weight", w ? fmt(w.weight, 2) + " kg" : "—")}${metric("Trend weight", num(r?.trend) ? fmt(r.trend, 2) + " kg" : "—")}${metric("Average intake · 7D", kcal(avg))}${metric("Trend change · 7D", num(r?.trend) && num(week?.trend) ? fmt(r.trend - week.trend, 2) + " kg" : "—")}</div>${panel("", logForm(editDate))}${panel("Weight trend · 30D", chart(rows.slice(-30), weightSeries, { unit: "kg", phases: true }))}${reminder ? panel("Emergency backup reminder", '<p class="muted">Keep a copy of your log outside this browser.</p><button data-action="backup">Export backup</button>') : ""}`;
+  return `<section class="panel hero"><div class="row between"><small class="muted">Estimated TDEE</small><small class="muted">${estimateLabel(state.settings.method)}</small></div><div><span class="ad-hero-value">${fmt(v)}</span> kcal/day</div><small class="muted">${!num(v) ? "Waiting for sufficient data" : !r || r.estimates[state.settings.method]?.observed < 4 ? "Starting estimate · low confidence" : `Reliability: ${r.quality}`}</small>${!num(v) && state.settings.initial === "none" ? '<button data-page="Settings">Set an initial estimate</button>' : ""}</section><div class="ad-grid">${metric("Latest weight", w ? fmt(w.weight, 2) + " kg" : "—")}${metric("Trend weight", num(r?.trend) ? fmt(r.trend, 2) + " kg" : "—")}${metric("Average intake · 7D", kcal(avg))}${metric("Trend change · 7D", num(r?.trend) && num(week?.trend) ? fmt(r.trend - week.trend, 2) + " kg" : "—")}</div>${panel("", logForm(editDate))}${panel("Weight trend · 30D", chart(rows.slice(-30), weightSeries, { unit: "kg", phases: true }))}`;
 }
 function history() {
   let first = month + "-01",
@@ -336,7 +349,30 @@ function stats() {
 }
 function settings() {
   let s = state.settings;
-  return `<h1>Settings</h1>${section("Appearance", `<form id="appearance">${select("theme", "Appearance", { auto: "Automatic", light: "Light", dark: "Dark" }, s.theme)}<button class="primary">Save</button></form>`)}${section("Initial estimate", `<form id="initial">${select("initial", "Starting estimate", { none: "Data only", manual: "Manual", formula: "Mifflin–St Jeor" }, s.initial)}${input("manual", "Manual TDEE (kcal/day)", s.manual, 500, 10000)}<div class="ad-grid">${input("age", "Age (years)", s.age, 18, 100)}${input("height", "Height (cm)", s.height, 100, 250)}${input("initialWeight", "Starting weight (kg)", s.initialWeight, 20, 500, 0.1)}${select("sex", "Sex used by formula", { male: "Male", female: "Female" }, s.sex)}${select("activity", "Activity multiplier", { 1.2: "Sedentary · 1.2", 1.4: "Light · 1.4", 1.6: "Moderate · 1.6", 1.8: "High · 1.8", 2: "Very high · 2.0" }, s.activity)}</div><small>Changing the initial estimate recalculates the entire history.</small><button class="primary">Save</button></form>`)}${section(
+  return `<h1>Settings</h1>${section(
+    "Initial estimate",
+    `<form id="initial">${select("initial", "Starting estimate", { none: "Data only", manual: "Manual", formula: "Mifflin–St Jeor" }, s.initial)}${input("manual", "Manual TDEE (kcal/day)", s.manual, 500, 10000)}<div class="ad-grid">${input("age", "Age (years)", s.age, 18, 100)}${input("height", "Height (cm)", s.height, 100, 250)}${input("initialWeight", "Starting weight (kg)", s.initialWeight, 20, 500, 0.1)}${select(
+      "sex",
+      "Sex used by formula",
+      [
+        ["", "Select sex"],
+        ["male", "Male"],
+        ["female", "Female"],
+      ],
+      s.sex ?? "",
+    )}${select(
+      "activity",
+      "Activity multiplier",
+      [
+        ["1.2", "Sedentary · 1.2"],
+        ["1.4", "Light · 1.4"],
+        ["1.6", "Moderate · 1.6"],
+        ["1.8", "High · 1.8"],
+        ["2", "Very high · 2.0"],
+      ],
+      s.activity,
+    )}</div><small>Changing the initial estimate recalculates the entire history.</small><button class="primary">Save</button></form>`,
+  )}${section(
     "Daily measurements",
     `<form id="optional">${Object.entries(fields)
       .map(
@@ -344,9 +380,15 @@ function settings() {
           `<label class="check"><input type="checkbox" name="optional" value="${k}" ${s.optional.includes(k) ? "checked" : ""}>${f[0]}</label>`,
       )
       .join("")}<button class="primary">Save</button></form>`,
-  )}${section("Estimator & advanced settings", `<form id="advanced">${select("method", "Preferred estimator", Object.fromEntries(Object.keys(methods).map((k) => [k, estimateLabel(k)])), s.method)}${input("rho", "Fixed energy density (kcal/kg)", s.rho, 1000, 10000)}${input("response", "Adaptive responsiveness (kcal/day per √day)", s.response, 1, 100)}${s.windows.map((v, i) => input("window" + i, "Regression window " + (i + 1) + " (days)", v, 7, 365)).join("")}${input("projectionK", "Projection weight dependence (kcal/day/kg)", s.projectionK, 0, 100, 0.1)}<small>Advanced parameters are experimental. Changes recalculate all estimates.</small><button class="primary">Save</button></form>`)}${section("Methodology", `<div class="stack muted"><p><b>Energy balance:</b> TDEE = intake − energy density × tissue-weight change per day. Morning weights are aligned with the previous day's intake.</p><p><b>Moving averages:</b> two successive 7-day average weights and intake between their observation centers. Regression estimates fit raw measured weight against calendar day and weight the intake to match the fitted slope.</p><p><b>Adaptive:</b> three-state Kalman filter (tissue weight, expenditure, transient water). Water is modeled as a mean-reverting component; robust measurement noise downweights large residuals. Missing intake is imputed internally from recent intake with large uncertainty; the original log remains missing. Sparse intake suspends TDEE measurement corrections.</p><p><b>Composition aware:</b> experimental Forbes-inspired effective density (9400F + 1800×10.4)/(F+10.4), with F the average fat mass in paired weight/body-fat logs within 60 days. Falls back to fixed density when unavailable. Not validated for athletic recomposition or deliberate muscle gain.</p><p><b>Reliability:</b> heuristic coverage labels and approximate model intervals; they do not capture all reporting bias or physiological uncertainty.</p><p><b>References:</b> Hall, 2007, <a href="https://doi.org/10.1017/S0007114507691946">Forbes's theory revisited</a>; Hall et al., 2011, <a href="https://doi.org/10.1016/S0140-6736(11)60812-X">Quantification of the effect of energy imbalance on bodyweight</a>.</p></div>`)}${section("Backup & data", `<div class="stack"><small>Data is stored on this device. Export an emergency backup regularly.</small><button data-action="backup">Export JSON backup</button><button data-action="restore">Restore JSON backup</button><button data-action="csv">Export CSV</button><button data-action="import">Import CSV (merge dates)</button><form id="reminder">${input("backupDays", "Backup reminder interval (days; 0 = off)", s.backupDays, 0, 365)}<button>Save reminder</button></form><small>Last backup: ${esc(state.lastBackup || "Never")}</small><button class="danger" data-action="clear">Delete all data</button></div>`)}${section("About & privacy", '<p class="muted">AdapTDEE v1.0.0 · Offline-first PWA. No accounts, analytics, ads or server-side storage. Intended for adult informational tracking. Browser storage may be removed; use external backups.</p><button data-action="persist">Request persistent storage</button>')}`;
+  )}${section("Estimator & advanced settings", `<form id="advanced">${select("method", "Preferred estimator", Object.fromEntries(Object.keys(methods).map((k) => [k, estimateLabel(k)])), s.method)}${input("rho", "Fixed energy density (kcal/kg)", s.rho, 1000, 10000)}${input("response", "Adaptive responsiveness (kcal/day per √day)", s.response, 1, 100)}${s.windows.map((v, i) => input("window" + i, "Regression window " + (i + 1) + " (days)", v, 7, 365)).join("")}${input("projectionK", "Projection weight dependence (kcal/day/kg)", s.projectionK, 0, 100, 0.1)}<small>Advanced parameters are experimental. Changes recalculate all estimates.</small><button class="primary">Save</button><button type="button" data-action="reset-estimator">Restore defaults</button></form>`)}${section("Methodology", `<div class="stack muted"><p><b>Energy balance:</b> TDEE = intake − energy density × tissue-weight change per day. Morning weights are aligned with the previous day's intake.</p><p><b>Moving averages:</b> two successive 7-day average weights and intake between their observation centers. Regression estimates fit raw measured weight against calendar day and weight the intake to match the fitted slope.</p><p><b>Adaptive:</b> three-state Kalman filter (tissue weight, expenditure, transient water). Water is modeled as a mean-reverting component; robust measurement noise downweights large residuals. Missing intake is imputed internally from recent intake with large uncertainty; the original log remains missing. Sparse intake suspends TDEE measurement corrections.</p><p><b>Composition aware:</b> experimental Forbes-inspired effective density (9400F + 1800×10.4)/(F+10.4), with F the average fat mass in paired weight/body-fat logs within 60 days. Falls back to fixed density when unavailable. Not validated for athletic recomposition or deliberate muscle gain.</p><p><b>Reliability:</b> heuristic coverage labels and approximate model intervals; they do not capture all reporting bias or physiological uncertainty.</p><p><b>References:</b> Hall, 2007, <a href="https://doi.org/10.1017/S0007114507691946">Forbes's theory revisited</a>; Hall et al., 2011, <a href="https://doi.org/10.1016/S0140-6736(11)60812-X">Quantification of the effect of energy imbalance on bodyweight</a>.</p></div>`)}<section class="common-settings-card"><h2>Appearance</h2><select name="theme" aria-label="Appearance">${options({ auto: "System", light: "Light", dark: "Dark" }, s.theme)}</select></section><div id="common-settings" class="common-settings"></div>`;
 }
+
 function render() {
+  const opened = new Set(
+    [...document.querySelectorAll("details[data-settings-section][open]")].map(
+      (d) => d.dataset.settingsSection,
+    ),
+  );
   document.documentElement.dataset.theme = state.settings.theme;
   rows = analyze(state.entries, state.settings, today());
   $("#nav").innerHTML = Object.entries(paths)
@@ -362,10 +404,45 @@ function render() {
     Stats: stats,
     Settings: settings,
   }[page]();
+  if (page === "Settings") {
+    backups.settings($("#common-settings"));
+    document
+      .querySelectorAll("details[data-settings-section]")
+      .forEach((d) => (d.open = opened.has(d.dataset.settingsSection)));
+    const card = $("#common-settings .common-settings-card");
+    const csv = [...card.querySelectorAll("button")].find(
+      (b) => b.textContent === "Export CSV",
+    );
+    csv?.insertAdjacentHTML(
+      "afterend",
+      '<button data-action="import">Import CSV (merge dates)</button>',
+    );
+    card.insertAdjacentHTML(
+      "beforeend",
+      '<hr><button data-action="persist">Request persistent storage</button><button class="danger" data-action="clear">Delete all data</button>',
+    );
+  }
+  if (page === "Home") backups.reminder($("#app"));
 }
 function edit(d) {
   $("#modal").innerHTML = logForm(d, true);
   $("#modal").showModal();
+}
+async function normalBackup() {
+  let next = { ...state, lastBackup: today() };
+  download(
+    `adaptdee-backup-${today()}.json`,
+    JSON.stringify(next, null, 2),
+    "application/json",
+  );
+  await commit(next, "Backup exported");
+}
+function restoreBackup() {
+  pick(".json", async (text) => {
+    let next = validateState(JSON.parse(text));
+    if (confirm("Replace all current records and settings with this backup?"))
+      await commit(next, "Backup restored");
+  });
 }
 function download(name, text, type) {
   let blob = new Blob([text], { type }),
@@ -430,6 +507,18 @@ document.addEventListener("click", async (ev) => {
     return;
   }
   switch (d.action) {
+    case "reset-estimator":
+      if (
+        confirm(
+          "Restore estimator and advanced settings to their defaults? Your logs and other settings will be kept.",
+        )
+      ) {
+        let settings = { ...state.settings };
+        for (let k of ["method", "rho", "response", "windows", "projectionK"])
+          settings[k] = structuredClone(defaults[k]);
+        await commit({ ...state, settings }, "Estimator defaults restored");
+      }
+      break;
     case "close":
       $("#modal").close();
       break;
@@ -510,6 +599,13 @@ document.addEventListener("click", async (ev) => {
 });
 document.addEventListener("change", (ev) => {
   let t = ev.target;
+  if (t.name === "theme" && page === "Settings") {
+    commit(
+      { ...state, settings: { ...state.settings, theme: t.value } },
+      "Appearance saved",
+    );
+    return;
+  }
   if (t.name === "status") {
     let f = t.closest("form");
     f.querySelector("[data-food-fields]").innerHTML = foodFields(
@@ -589,10 +685,10 @@ document.addEventListener("submit", async (ev) => {
       case "initial":
         Object.assign(s, {
           initial: obj.initial,
-          sex: obj.sex,
-          manual: Number(obj.manual),
-          age: Number(obj.age),
-          height: Number(obj.height),
+          sex: obj.sex || null,
+          manual: obj.manual === "" ? null : Number(obj.manual),
+          age: obj.age === "" ? null : Number(obj.age),
+          height: obj.height === "" ? null : Number(obj.height),
           activity: Number(obj.activity),
           initialWeight:
             obj.initialWeight === "" ? null : Number(obj.initialWeight),
@@ -621,6 +717,19 @@ document.addEventListener("submit", async (ev) => {
     toast(e.message);
   }
 });
+const analyticsToken = document
+  .querySelector('meta[name="cloudflare-analytics-token"]')
+  ?.content.trim();
+if (analyticsToken) {
+  const beacon = document.createElement("script");
+  beacon.defer = true;
+  beacon.src = "https://static.cloudflareinsights.com/beacon.min.js";
+  beacon.setAttribute(
+    "data-cf-beacon",
+    JSON.stringify({ token: analyticsToken }),
+  );
+  document.head.append(beacon);
+}
 try {
   let stored = await load();
   if (stored) state = validateState(stored);

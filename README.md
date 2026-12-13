@@ -1,6 +1,6 @@
 # AdapTDEE
 
-Version 1.0.0 · Offline-first PWA.
+Version 1.0.2 · Offline-first PWA.
 
 **AdapTDEE** is a personal energy expenditure tracker that estimates daily energy expenditure (TDEE) from logged calorie intake and changes in bodyweight over time.
 
@@ -10,11 +10,13 @@ Free, offline-capable and without accounts, advertisements or subscriptions.
 
 ## Installation
 
-AdapTDEE is a Progressive Web App (PWA) that can be installed directly on your device without using an app store. Open the hosted app using its GitHub Pages URL once deployed.
+**[Open AdapTDEE](https://fedegianne.github.io/adaptdee/)**
+
+AdapTDEE is a Progressive Web App (PWA) that can be installed directly on your device without using an app store.
 
 ### iPhone / iPad
 
-1. Open the app in Safari.
+1. Open the app link in Safari.
 2. Tap the Share button.
 3. Select **Add to Home Screen**.
 4. Enable **Open as Web App**, if available.
@@ -22,7 +24,7 @@ AdapTDEE is a Progressive Web App (PWA) that can be installed directly on your d
 
 ### Android
 
-1. Open the app in Chrome.
+1. Open the app link in Chrome.
 2. Tap the three-dot menu.
 3. Select **Install app** or **Add to Home screen**.
 4. Confirm the installation.
@@ -103,6 +105,7 @@ CSV export contains daily measurements. CSV import accepts the exported format o
 - `js/engine.js`: independent energy balance estimators and projections.
 - `js/charts.js`: SVG graphs.
 - `js/db.js`: queued IndexedDB snapshot storage.
+- `backup.js`: shared backup and reminder interface.
 - `js/io.js`: data validation, CSV import and export.
 - `sw.js`, `manifest.json`, `icons/`: offline support and installation.
 - `tests/engine.test.js`: deterministic synthetic-data and data-format checks.
@@ -116,6 +119,17 @@ CSV export contains daily measurements. CSV import accepts the exported format o
 ## Updates
 
 After the first successful online launch, the app is intended to work offline. Updates are downloaded when an internet connection is available; reopening the app may be necessary to activate a new version. Application updates normally preserve local records. Export a backup before updating.
+
+### v1.0.2
+
+- Enable shared Cloudflare Web Analytics for the GitHub Pages hostname.
+
+### v1.0.1
+
+- Align Settings, appearance and backup controls with UltraGYM.
+- Add estimator defaults reset, blank initial-estimate fields and sedentary activity default.
+- Remove redundant homepage estimator button and add the hosted app link.
+- Prepare optional Cloudflare Web Analytics integration.
 
 ### v1.0.0
 

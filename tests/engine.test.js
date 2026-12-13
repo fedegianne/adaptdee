@@ -138,3 +138,38 @@ test("incorrect initial estimate is progressively overridden", () => {
   assert.equal(a[0].estimates.adaptive.v, 3000);
   assert.ok(Math.abs(a.at(-1).estimates.adaptive.v - 2300) < 100);
 });
+test("blank initial defaults and sedentary activity; legacy data-only migration preserves records", () => {
+  let data = {
+    app: "AdapTDEE",
+    version: 1,
+    entries: { [start]: { date: start, status: "fast", weight: 75 } },
+    settings: {
+      ...defaults,
+      manual: 2300,
+      age: 30,
+      height: 175,
+      sex: "male",
+      activity: 1.4,
+    },
+  };
+  let s = validateState(data);
+  assert.equal(s.settings.manual, null);
+  assert.equal(s.settings.age, null);
+  assert.equal(s.settings.height, null);
+  assert.equal(s.settings.sex, null);
+  assert.equal(s.settings.activity, 1.2);
+  assert.equal(s.entries[start].calories, 0);
+  assert.throws(() =>
+    validateState({ ...data, settings: { ...defaults, initial: "formula" } }),
+  );
+  assert.throws(() =>
+    validateState({ ...data, settings: { ...defaults, initial: "manual" } }),
+  );
+  assert.equal(
+    validateState({
+      ...data,
+      settings: { ...defaults, initial: "manual", manual: 2500 },
+    }).settings.manual,
+    2500,
+  );
+});

@@ -62,10 +62,27 @@ export function validateState(data) {
   }
   let s = { ...defaults, ...data.settings };
   if (
+    s.initial === "none" &&
+    s.manual === 2300 &&
+    s.age === 30 &&
+    s.height === 175 &&
+    s.sex === "male" &&
+    s.activity === 1.4 &&
+    s.initialWeight == null
+  ) {
+    Object.assign(s, {
+      manual: null,
+      age: null,
+      height: null,
+      sex: null,
+      activity: 1.2,
+    });
+  }
+  if (
     !Object.hasOwn(methods, s.method) ||
     !["auto", "light", "dark"].includes(s.theme) ||
     !["none", "manual", "formula"].includes(s.initial) ||
-    !["male", "female"].includes(s.sex) ||
+    ![null, "male", "female"].includes(s.sex) ||
     !Array.isArray(s.windows) ||
     s.windows.length !== 3 ||
     s.windows.some((n) => !Number.isInteger(n) || n < 7 || n > 365) ||
@@ -76,20 +93,29 @@ export function validateState(data) {
   for (let [k, min, max] of [
     ["rho", 1000, 10000],
     ["response", 1, 100],
-    ["manual", 500, 10000],
-    ["age", 18, 100],
-    ["height", 100, 250],
     ["activity", 1, 2.5],
     ["projectionK", 0, 100],
     ["backupDays", 0, 365],
   ])
     if (!num(s[k]) || s[k] < min || s[k] > max)
       throw Error("Invalid setting: " + k);
+  for (let [k, min, max] of [
+    ["manual", 500, 10000],
+    ["age", 18, 100],
+    ["height", 100, 250],
+    ["initialWeight", 20, 500],
+  ])
+    if (s[k] !== null && (!num(s[k]) || s[k] < min || s[k] > max))
+      throw Error("Invalid setting: " + k);
+  if (s.initial === "manual" && s.manual === null)
+    throw Error("Enter a manual TDEE");
   if (
     s.initial === "formula" &&
-    (!num(s.initialWeight) || s.initialWeight < 20 || s.initialWeight > 500)
+    [s.age, s.height, s.initialWeight, s.sex].some((v) => v === null)
   )
-    throw Error("Invalid starting weight");
+    throw Error(
+      "Complete age, height, starting weight and sex for the formula",
+    );
   return {
     app: "AdapTDEE",
     version: 1,
