@@ -1,0 +1,91 @@
+const esc = (s) =>
+  String(s).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const colors = [
+  "var(--accent)",
+  "#879caf",
+  "#b58c53",
+  "#a881ae",
+  "#789b8c",
+  "#9c9b87",
+];
+export function chart(
+  rows,
+  series,
+  { unit = "", zero = false, phases = false } = {},
+) {
+  let values = rows.flatMap((r) =>
+    series.map((s) => s.get(r)).filter(Number.isFinite),
+  );
+  if (!values.length)
+    return '<p class="empty">Not enough data for this graph.</p>';
+  let min = values.reduce((a, b) => Math.min(a, b), Infinity),
+    max = values.reduce((a, b) => Math.max(a, b), -Infinity);
+  if (zero) min = Math.min(0, min);
+  let pad = (max - min) * 0.09 || Math.max(Math.abs(max) * 0.02, 0.1);
+  min -= pad;
+  max += pad;
+  let W = 620,
+    H = 230,
+    L = 58,
+    R = 15,
+    T = 16,
+    B = 36;
+  let x = (i) =>
+      L + (W - L - R) * (rows.length === 1 ? 0.5 : i / (rows.length - 1)),
+    y = (v) => T + ((H - T - B) * (max - v)) / (max - min);
+  let svg = "";
+  if (phases) {
+    let start = 0;
+    for (let i = 1; i <= rows.length; i++) {
+      if (i === rows.length || rows[i].phase !== rows[start].phase) {
+        let phase = rows[start].phase;
+        let col = {
+          Cutting: "#7199c5",
+          Bulking: "#d5a45e",
+          Maintenance: "#829c86",
+        }[phase];
+        if (col)
+          svg += `<rect x="${x(start)}" y="${T}" width="${Math.max(1, x(Math.min(i, rows.length - 1)) - x(start))}" height="${H - T - B}" fill="${col}" opacity=".12"/>`;
+        start = i;
+      }
+    }
+  }
+  for (let i = 0; i < 5; i++) {
+    let v = min + ((max - min) * i) / 4;
+    svg += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--border)" stroke-dasharray="3 4"/><text x="${L - 7}" y="${y(v) + 4}" text-anchor="end" fill="var(--muted)" font-size="13">${Math.abs(max - min) < 20 ? v.toFixed(1) : Math.round(v)}</text>`;
+  }
+  let ticks = [
+    ...new Set([0, Math.floor((rows.length - 1) / 2), rows.length - 1]),
+  ];
+  for (let i of ticks)
+    svg += `<text x="${x(i)}" y="${H - 12}" text-anchor="${i === 0 ? "start" : i === rows.length - 1 ? "end" : "middle"}" fill="var(--muted)" font-size="13">${esc(rows[i].date?.slice(0, 10) ?? rows[i].day + "d")}</text>`;
+  series.forEach((s, j) => {
+    let color = s.color || colors[j % colors.length];
+    let path = "",
+      active = false;
+    rows.forEach((r, i) => {
+      let v = s.get(r);
+      if (!Number.isFinite(v)) {
+        if (!s.connect) active = false;
+        return;
+      }
+      if (s.dots) {
+        svg += `<circle cx="${x(i)}" cy="${y(v)}" r="${rows.length > 120 ? 2 : 3}" fill="${color}" opacity=".75"><title>${esc(r.date ?? r.day)}: ${v.toFixed(1)} ${esc(unit)}</title></circle>`;
+      } else {
+        path += `${active ? "L" : "M"}${x(i)} ${y(v)} `;
+        active = true;
+        if (rows.length === 1)
+          svg += `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${color}"/>`;
+      }
+    });
+    if (path)
+      svg += `<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" ${s.dash ? 'stroke-dasharray="6 4"' : ""}/>`;
+  });
+  return `<svg class="ad-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(series.map((s) => s.name).join(", "))}">${svg}</svg><div class="legend">${series.map((s, i) => `<span style="--series:${s.color || colors[i % colors.length]}">${esc(s.name)}</span>`).join("")}</div>`;
+}
