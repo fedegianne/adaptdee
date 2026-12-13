@@ -52,7 +52,7 @@ function drawChart(
         let phase = rows[start].phase;
         let col = phaseColors[phase];
         if (col)
-          svg += `<rect x="${x(start)}" y="${T}" width="${Math.max(1, x(Math.min(i, rows.length - 1)) - x(start))}" height="${H - T - B}" fill="${col}" opacity=".18"/>`;
+          svg += `<rect x="${x(start)}" y="${T}" width="${Math.max(1, x(Math.min(i, rows.length - 1)) - x(start))}" height="${H - T - B}" fill="${col}" opacity=".10"/>`;
         start = i;
       }
     }
@@ -77,7 +77,7 @@ function drawChart(
         return;
       }
       if (s.dots) {
-        svg += `<circle cx="${x(i)}" cy="${y(v)}" r="${rows.length > 120 ? 2 : 3}" fill="${color}" opacity=".75"><title>${esc(r.date ?? r.day)}: ${v.toFixed(1)} ${esc(unit)}</title></circle>`;
+        svg += `<circle cx="${x(i)}" cy="${y(v)}" r="${rows.length > 120 ? 2 : 3}" fill="${color}" opacity=".92"><title>${esc(r.date ?? r.day)}: ${v.toFixed(1)} ${esc(unit)}</title></circle>`;
       } else {
         path += `${active ? "L" : "M"}${x(i)} ${y(v)} `;
         active = true;

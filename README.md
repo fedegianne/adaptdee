@@ -1,6 +1,6 @@
 # AdapTDEE
 
-Version 1.0.4 · Offline-first PWA.
+Version 1.0.5 · Offline-first PWA.
 
 **AdapTDEE** is a personal energy expenditure tracker that estimates daily energy expenditure (TDEE) from logged calorie intake and changes in bodyweight over time.
 
@@ -200,6 +200,10 @@ CSV export contains daily measurements. CSV import accepts the exported format o
 ## Updates
 
 After the first successful online launch, the app is intended to work offline. Updates are downloaded when an internet connection is available; reopening the app may be necessary to activate a new version. Application updates normally preserve local records. Export a backup before updating.
+
+### v1.0.5
+
+- Increase graph point opacity and reduce dietary phase background opacity.
 
 ### v1.0.4
 

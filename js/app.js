@@ -84,7 +84,7 @@ const paths = {
 const backups = createBackupTools({
   slug: "adaptdee",
   name: "AdapTDEE",
-  version: "1.0.4",
+  version: "1.0.5",
   records: () => ({ entries: state.entries, settings: state.settings }),
   hasRecords: () => Object.keys(state.entries).length > 0,
   snapshot: () => state,
