@@ -84,7 +84,7 @@ const paths = {
 const backups = createBackupTools({
   slug: "adaptdee",
   name: "AdapTDEE",
-  version: "1.0.5",
+  version: "1.0.6",
   records: () => ({ entries: state.entries, settings: state.settings }),
   hasRecords: () => Object.keys(state.entries).length > 0,
   snapshot: () => state,
@@ -167,7 +167,7 @@ const weightSeries = [
 function logForm(date, modal = false) {
   let e = state.entries[date] || {};
   let s = state.settings;
-  return `<form class="ad-form" id="${modal ? "modal-log" : "daily-log"}" data-date="${date}"><div class="row between"><h2>${modal ? "Edit daily log" : "Daily log"}</h2><label><input name="date" aria-label="Log date" type="date" value="${date}" min="1900-01-01" max="${today()}" required></label></div>${input("weight", "Morning weight (kg)", e.weight, 20, 500, 0.01)}${select("status", "Calorie status", { missing: "Not logged", logged: "Logged calories", fast: "Fasting · 0 kcal", estimate: "Estimated calories", range: "Estimated range" }, e.status || "missing")}<div data-food-fields class="stack">${foodFields(e.status || "missing", e)}</div><details class="ad-section" ${modal ? "open" : ""}><summary>Additional measurements</summary><div class="ad-grid">${Object.entries(
+  return `<form class="ad-form" id="${modal ? "modal-log" : "daily-log"}" data-date="${date}"><div class="row between log-heading"><h2>${modal ? "Edit daily log" : "Daily log"}</h2><label><input name="date" aria-label="Log date" type="date" value="${date}" min="1900-01-01" max="${today()}" required></label></div>${input("weight", "Morning weight (kg)", e.weight, 20, 500, 0.01)}${select("status", "Calorie status", { missing: "Not logged", logged: "Logged calories", fast: "Fasting · 0 kcal", estimate: "Estimated calories", range: "Estimated range" }, e.status || "missing")}<div data-food-fields class="stack">${foodFields(e.status || "missing", e)}</div><details class="ad-section" ${modal ? "open" : ""}><summary>Additional measurements</summary><div class="ad-grid">${Object.entries(
     fields,
   )
     .filter(
@@ -340,7 +340,7 @@ function stats() {
           },
         },
       ],
-      { unit: "kcal", phases: true },
+      { unit: "kcal", phases: true, toggleKey: "stats-energy" },
     ),
   )}${panel("Weight fluctuations", chart(a, [{ name: "Scale minus trend", get: (r) => (num(r.weight) && num(r.trend) ? r.weight - r.trend : null), dots: true }], { unit: "kg", zero: true, phases: true }))}${panel("Dietary phases", `<table class="ad-table"><tr><th>Phase</th><th>Intake</th><th>TDEE</th></tr>${phaseRows}</table><small>Rose: cutting · neutral grey: maintenance · turquoise: bulking. Averages use available data.</small>`)}${Object.entries(
     fields,

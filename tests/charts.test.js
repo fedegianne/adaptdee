@@ -44,3 +44,39 @@ test("controls remain available for empty graph", () => {
     /data-chart-series="1" aria-pressed="false"/,
   );
 });
+test("axis dates use explicit month names and cross-year labels", () => {
+  const html = chart(
+    [
+      { date: "2025-12-31", trend: 75 },
+      { date: "2026-01-01", trend: 76 },
+    ],
+    [series[0]],
+  );
+  assert.match(html, /31 Dec 25/);
+  assert.match(html, /1 Jan 26/);
+  assert.match(html, /font-size="12"/);
+  assert.match(
+    chart([{ date: "2026-01-01", trend: 75 }], [series[0]]),
+    /1 Jan/,
+  );
+});
+test("energy chart toggles independently and retains original colors", () => {
+  const energy = [
+    { name: "TDEE", get: (r) => r.trend },
+    { name: "Intake", get: (r) => r.weight, dots: true },
+    { name: "Mean", get: (r) => r.ma },
+  ];
+  chart(rows, energy, { toggleKey: "test-energy" });
+  const html = toggleChartSeries("test-energy", 1);
+  assert.match(html, /data-chart-series="1" aria-pressed="false"/);
+  assert.doesNotMatch(html, /<circle[^>]+fill="#879caf"/);
+  assert.match(html, /<path[^>]+stroke="#b58c53"/);
+  assert.equal(
+    (
+      chart(rows, series, { toggleKey: "test-independent-weight" }).match(
+        /aria-pressed="true"/g,
+      ) || []
+    ).length,
+    3,
+  );
+});

@@ -1,6 +1,6 @@
 # AdapTDEE
 
-Version 1.0.5 · Offline-first PWA.
+Version 1.0.6 · Offline-first PWA.
 
 **AdapTDEE** is a personal energy expenditure tracker that estimates daily energy expenditure (TDEE) from logged calorie intake and changes in bodyweight over time.
 
@@ -109,7 +109,7 @@ Graphs:
 | Estimator history           | Six solid lines as described in Estimator.                                                                                                                                                           |
 | Weight projection           | Green solid: projected weight with weight-dependent expenditure. Blue-grey dashed: projected weight with constant expenditure.                                                                       |
 
-On Home and Statistics, tap any of the three weight graph legend buttons to show or hide its series. Highlighted buttons indicate visible series; dimmed buttons indicate hidden series. All three are enabled initially. At least one remains selected. Each graph retains its own selection while navigating or changing date ranges during the current app session; reopening the app resets them. This is purely a display preference and does not change any calculations or records.
+On Home and Statistics, tap any of the three weight graph legend buttons (or the energy intake & expenditure legend buttons in Statistics) to show or hide its series. Highlighted buttons indicate visible series; dimmed buttons indicate hidden series. All three are enabled initially. At least one remains selected. Each graph retains its own selection while navigating or changing date ranges during the current app session; reopening the app resets them. This is purely a display preference and does not change any calculations or records.
 
 Dietary phase backgrounds are distinct from the plotted series: rose = Cutting, neutral grey = Maintenance, turquoise = Bulking; no shading = Unspecified. The background legend is separate from the data legend. Green series follow the theme accent in light/dark mode. Missing raw measurements are not plotted as zero. Trend lines may contain predictions, not observations. Hover over data dots where supported to see date and value.
 
@@ -200,6 +200,12 @@ CSV export contains daily measurements. CSV import accepts the exported format o
 ## Updates
 
 After the first successful online launch, the app is intended to work offline. Updates are downloaded when an internet connection is available; reopening the app may be necessary to activate a new version. Application updates normally preserve local records. Export a backup before updating.
+
+### v1.0.6
+
+- Enlarge chart axis labels and display abbreviated month names (and years across year boundaries).
+- Keep the Daily log date field inside its card on narrow screens.
+- Add independently selectable energy intake and expenditure series.
 
 ### v1.0.5
 
